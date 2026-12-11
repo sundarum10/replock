@@ -2,7 +2,7 @@
 
 RepLockCore is the local Swift package at `RepLock/Core`. It holds the data layer and workout logic for the app and the widget extension. There is no server. `import RepLockCore` in both targets.
 
-Status: v1 (stage 1 to 4 scope), matches the code as of 2026-12-11. This file is the contract between Core and the App/Widget code. If a name here changes, this file changes in the same commit.
+Status: v1 (stage 1 to 6 scope), matches the code as of 2026-12-11. This file is the contract between Core and the App/Widget code. If a name here changes, this file changes in the same commit.
 
 ## Repository layout
 
@@ -156,6 +156,11 @@ removeExercise(_ workoutExercise: WorkoutExercise)
 moveExercise(from: Int, to: Int)
 swapExercise(_ workoutExercise: WorkoutExercise, with: Exercise)
 
+// Smart training (stage 6)
+progressionSuggestion(for: WorkoutExercise) -> ProgressionSuggestion?   // double progression advice from history
+applyProgression(to: WorkoutExercise)       // sets the suggested weight on working/failure sets not done yet
+addWarmupSets(to: WorkoutExercise)          // bar × 10, 50% × 5, 70% × 3, 85% × 1, rounded to plates; ignored once started
+
 // Navigation, pause and rest
 goNext(fromExerciseIndex: Int? = nil)       // pass the index the button showed to make it idempotent
 goPrev(fromExerciseIndex: Int? = nil)
@@ -258,6 +263,9 @@ Register them with `RepLockCoreIntents` (an `AppIntentsPackage`) in both the app
     public var hapticsEnabled: Bool, soundsEnabled: Bool, keepAwake: Bool
     public var weeklyGoal: Int                                // 4
     public var idleAutoPauseMinutes: Int                      // 20, 0 = off
+    public var autoWarmups: Bool                              // true
+    public var autoProgression: Bool                          // true
+    nonisolated public static let defaultPlatesKg: [Double]
 }
 ```
 
@@ -275,15 +283,36 @@ public enum ProgressMath {
     static func volume(of sets: [SetPerformance]) -> Double     // working sets only
 }
 public struct SetPerformance { setType, weightKg, reps, isCompleted }
+
+// Smart training (SmartTraining.swift, pure)
+public enum ProgressionSuggestion { case increase(fromKg:toKg:reps:), hold(kg:misses:), deload(fromKg:toKg:)
+    var nextWeightKg: Double; var changesWeight: Bool; func message(unit:) -> String }
+public enum ProgressionAdvisor {
+    static func step(isLowerBody: Bool, unit: WeightUnit = .kg) -> Double               // 2.5 / 5 kg, 5 / 10 lb
+    static func suggest(sessions: [[ProgressionSet]], stepKg: Double, roundingStepKg: Double = 2.5) -> ProgressionSuggestion?  // newest first
+}
+public enum PlateCalculator {
+    static func load(targetKg:barKg:platesKg:) -> PlateLoad      // perSide, totalKg, shortfallKg, isExact, grouped
+    static func loadableWeight(atMost:barKg:platesKg:) -> Double
+}
+public enum WarmupGenerator {
+    static func sets(workingKg:barKg:platesKg:stepKg:) -> [WarmupSet]   // barKg nil = no bar, round to step
+    static func usesBar(_ equipment: Equipment) -> Bool                 // barbell only
+    static func qualifiesForAutoWarmup(equipment:kind:workingKg:barKg:minimumOverBarKg:) -> Bool
+}
+public enum SupersetGrouping { static func normalized(_ groups: [Int?]) -> [Int?]; static func letter(_ group: Int) -> String }
+ProgressMath.percentageTable(oneRepMaxKg:percents:stepKg:) -> [PercentageRow]   // 95% … 50%
+ProgressMath.estimatedReps(atKg:oneRepMaxKg:) -> Int                          // inverse Epley
+ProgressMath.suggestedRestSeconds(forReps:) -> Int                             // smart rest: 180 / 120 / 60
 public struct WorkoutSummary { workoutId, name, duration, totalVolumeKg, completedSets, exerciseCount, newRecords: [RecordSnapshot] }
 ```
 
 ## Repositories (`@MainActor`, `init(context: ModelContext)`)
 
 - `ExerciseLibrary`: `seedIfNeeded()` (throws, idempotent, 157 built-ins), `all(includeArchived:)`, `exercise(id:)`, `search(text:muscle:equipment:includeArchived:)`, `createCustom(name:primaryMuscle:secondaryMuscles:equipment:kind:defaultRestSeconds:)`, `delete(_:) -> DeleteOutcome` (`.deleted`/`.archived`; built-ins and anything used in a template or history are archived), `unarchive(_:)`, `suggest(for muscles: [Muscle], limit:)`, `updateNote(_:for:)`.
-- `TemplateRepository`: `create(name:notes:colorTag:)`, `template(id:)`, `rename(_:to:)`, `moveExercises(in:fromOffsets:toOffset:)`, `moveTemplates(fromOffsets:toOffset:)`, `setSuperset(_:in:grouped:)`, `addExercise(_:to:sets:repsMin:repsMax:weightKg:restSeconds:)`, `addSet(to:)`, `removeExercise(_:)`, `moveExercise(in:from:to:)`, `deleteSet(_:)`, `duplicate(_:)`, `delete(_:)`, `allTemplates()`, `updateFromWorkout(_:template:)`.
+- `TemplateRepository`: `create(name:notes:colorTag:)`, `template(id:)`, `rename(_:to:)`, `moveExercises(in:fromOffsets:toOffset:)`, `moveTemplates(fromOffsets:toOffset:)`, `setSuperset(_:in:grouped:)`, `linkSupersetWithNext(_:)`, `unlinkSuperset(_:)` (supersets are kept as contiguous runs of 2+, renumbered after moves and deletes), `addExercise(_:to:sets:repsMin:repsMax:weightKg:restSeconds:)`, `addSet(to:)`, `removeExercise(_:)`, `moveExercise(in:from:to:)`, `deleteSet(_:)`, `duplicate(_:)`, `delete(_:)`, `allTemplates()`, `updateFromWorkout(_:template:)`.
 - `ProgramRepository`: `allPrograms()`, `move(in:fromOffsets:toOffset:)`, `create(name:)` (first program becomes active), `add(_ template:to:)`, `remove(_:from:)`, `move(in:from:to:)`, `activeProgram()`, `setActive(_:)`, `nextTemplate()`, `advance(after:)`, `delete(_:)`.
-- `HistoryRepository`: `workout(id:)`, `sessions(of:excluding:)`, `bests(for:excluding:) -> ExerciseBests?`, `finishedWorkouts(limit:)`, `workouts(in: DateInterval)`, `lastPerformance(of exercise:, excluding:) -> [WorkoutSet]`, `lastWorkout()`, `delete(_:)`, `records(for exercise:)`, `workoutsThisWeek(calendar:now:)`.
+- `HistoryRepository`: `workout(id:)`, `sessions(of:excluding:)`, `bests(for:excluding:) -> ExerciseBests?`, `finishedWorkouts(limit:)`, `workouts(in: DateInterval)`, `lastPerformance(of exercise:, excluding:) -> [WorkoutSet]`, `lastWorkout()`, `delete(_:)`, `records(for exercise:)`, `workoutsThisWeek(calendar:now:)`, `progressionSuggestion(for:excluding:unit:roundingStepKg:)` (weight × reps exercises, last 4 sessions).
 
 ## Engine (pure Swift, used by the controller and tests)
 
@@ -291,10 +320,16 @@ public struct WorkoutSummary { workoutId, name, duration, totalVolumeKg, complet
 
 Rules it enforces: Log set records planned reps (after -1/+1) and weight, starts rest, and advances; in a superset it moves to the next member without rest and rests after the last member; when an exercise is done it goes to the next exercise with sets left, wrapping back to skipped ones; no rest after the very last set; logging while paused resumes; pause freezes the clock and the rest countdown; idle auto-pause starts the pause at the idle limit (rest counts as activity), so idle time never counts.
 
+### Smart training on start
+
+`start(template:)` also, per settings:
+- `autoProgression`: template sets with no weight ("use last") get the progression suggestion's weight instead of last time's when it changes the weight (+step, or deload).
+- `autoWarmups`: barbell or trap bar lifts with a working weight at least 20 kg over the bar get warm-up sets first.
+
 ## Finish
 
 `finish()` drops sets that were never completed (and exercises left empty), saves PRs (`PersonalRecord`, none on an exercise's first session), advances the program rotation if the workout came from a template in a program, and with `updateTemplate: true` copies logged weights into the template first.
 
 ## Testing
 
-`swift test` in `RepLock/Core` runs the pure tests anywhere (48 pass on Linux, Swift 6.2). CI runs the full suite, including the SwiftData and controller tests, on an iOS simulator.
+`swift test` in `RepLock/Core` runs the pure tests anywhere (68 pass on Linux, Swift 6.2). CI runs the full suite, including the SwiftData and controller tests, on an iOS simulator.

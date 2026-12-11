@@ -8,6 +8,7 @@ struct ExerciseCard: View {
     let index: Int
     let count: Int
     let isCurrent: Bool
+    var superset: SupersetPosition? = nil
     var onSwap: () -> Void
 
     @Environment(\.modelContext) private var context
@@ -16,11 +17,21 @@ struct ExerciseCard: View {
     @State private var lastTime: [WorkoutSet] = []
     @State private var editingNote = false
     @State private var noteDraft = ""
+    @State private var suggestion: ProgressionSuggestion?
+    @State private var showPlates = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let superset {
+                Label(superset.isFirst ? "Superset \(superset.letter)" : "Superset \(superset.letter), continued",
+                      systemImage: "link")
+                    .font(.caption.weight(.bold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(Theme.accent)
+            }
             header
             stickyNote
+            progressionHint
             if !lastTime.isEmpty {
                 Text("Last time: " + lastTimeText)
                     .font(.caption)
@@ -44,7 +55,19 @@ struct ExerciseCard: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(isCurrent ? Theme.accent : .clear, lineWidth: 2)
         )
-        .task(id: exercise.exercise?.id) { loadLastTime() }
+        .task(id: exercise.exercise?.id) {
+            loadLastTime()
+            suggestion = session.progressionSuggestion(for: exercise)
+        }
+        .sheet(isPresented: $showPlates) {
+            NavigationStack {
+                PlateCalculatorView(targetKg: workingWeightKg)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showPlates = false } }
+                    }
+            }
+            .presentationDetents([.medium, .large])
+        }
         .alert("Note for \(exercise.uiName)", isPresented: $editingNote) {
             TextField("Seat height, grip…", text: $noteDraft)
             Button("Save") { saveNote() }
@@ -75,6 +98,12 @@ struct ExerciseCard: View {
                 Button("Edit note", systemImage: "note.text") {
                     noteDraft = exercise.exercise?.notes ?? ""
                     editingNote = true
+                }
+                if canAddWarmups {
+                    Button("Add warm-up sets", systemImage: "flame") { session.addWarmupSets(to: exercise) }
+                }
+                if exercise.exercise?.equipment == .barbell {
+                    Button("Plate calculator", systemImage: "circle.grid.cross") { showPlates = true }
                 }
                 Button("Swap exercise", systemImage: "arrow.left.arrow.right", action: onSwap)
                 if index > 0 {
@@ -108,6 +137,57 @@ struct ExerciseCard: View {
                     editingNote = true
                 }
         }
+    }
+
+    /// Double progression advice: "Up 2.5 kg: every set hit 12 last time", with Apply when the sets aren't there yet.
+    @ViewBuilder private var progressionHint: some View {
+        if let suggestion, showsHint(suggestion) {
+            let applied = !suggestion.changesWeight || workingWeightKg.map { abs($0 - suggestion.nextWeightKg) < 0.001 } == true
+            HStack(spacing: 8) {
+                Image(systemName: icon(for: suggestion))
+                    .foregroundStyle(Theme.accent)
+                Text(suggestion.message(unit: settings.unit))
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                if !applied, exercise.uiCompletedCount < exercise.orderedSets.count {
+                    Button("Apply") { session.applyProgression(to: exercise) }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Theme.accent)
+                        .controlSize(.small)
+                }
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func showsHint(_ s: ProgressionSuggestion) -> Bool {
+        switch s {
+        case .increase, .deload: true
+        case let .hold(_, misses): misses > 0
+        }
+    }
+
+    private func icon(for s: ProgressionSuggestion) -> String {
+        switch s {
+        case .increase: "arrow.up.circle.fill"
+        case .hold: "equal.circle.fill"
+        case .deload: "arrow.down.circle.fill"
+        }
+    }
+
+    /// Heaviest planned working weight not counting warm-ups.
+    private var workingWeightKg: Double? {
+        exercise.orderedSets.filter { $0.setType != .warmup }.compactMap(\.plannedWeightKg).max()
+    }
+
+    private var canAddWarmups: Bool {
+        let sets = exercise.orderedSets
+        return !sets.contains { $0.setType == .warmup } && !sets.contains(where: \.isCompleted) && (workingWeightKg ?? 0) > 0
+            && exercise.exercise?.kind == .weightReps
     }
 
     private var setHeader: some View {

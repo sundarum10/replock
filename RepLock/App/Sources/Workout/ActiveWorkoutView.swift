@@ -47,6 +47,7 @@ struct ActiveWorkoutView: View {
                             index: index,
                             count: exercises.count,
                             isCurrent: index == session.currentExerciseIndex,
+                            superset: SupersetPosition(groups: exercises.map(\.supersetGroup), index: index),
                             onSwap: { swapping = ex }
                         )
                         .id(ex.id)

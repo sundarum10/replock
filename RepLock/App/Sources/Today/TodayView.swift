@@ -12,6 +12,7 @@ struct TodayView: View {
     @Query(sort: \Template.name) private var templates: [Template]
     @Query(sort: \Workout.startedAt, order: .reverse) private var workouts: [Workout]
     @State private var showSettings = false
+    @State private var showTools = false
     @State private var pendingStart: PendingStart?
 
     struct PendingStart: Identifiable {
@@ -64,10 +65,14 @@ struct TodayView: View {
             .navigationTitle("Today")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button("Calculators", systemImage: "plusminus.circle") { showTools = true }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { showSettings = true }
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView().environment(settings) }
+            .sheet(isPresented: $showTools) { ToolsView().environment(settings) }
             .confirmationDialog(
                 "A workout is already in progress",
                 isPresented: Binding(get: { pendingStart != nil }, set: { if !$0 { pendingStart = nil } }),
