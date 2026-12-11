@@ -4,7 +4,7 @@ Dec 11, 2026 · @sateesh
 
 ## Overview and goals
 
-Working name: **Liftboard**, a native iOS app for planning and logging strength workouts. You control the active workout from the Lock Screen and Dynamic Island, the same way the Clock app shows a running timer. The app is offline-first, single-user and private. It is built in stages, and each stage is shippable on its own.
+**App name: RepLock**, a native iOS app for planning and logging strength workouts. You control the active workout from the Lock Screen and Dynamic Island, the same way the Clock app shows a running timer. The app is offline-first, single-user and private. It is built in stages, and each stage is shippable on its own.
 
 **Goals**
 
@@ -20,7 +20,7 @@ Working name: **Liftboard**, a native iOS app for planning and logging strength 
 - Social feed, sharing or leaderboards.
 - Accounts, sign-in or a backend server. Optional iCloud sync comes later.
 - AI coaching or auto-generated programs. Simple rule-based progression suggestions are in scope.
-- Android, iPad-specific layouts or a web version.
+- Android, Apple Watch app, iPad-specific layouts or a web version.
 - Nutrition or calorie tracking.
 
 ## Core use cases
@@ -44,7 +44,7 @@ P0 features make a usable gym log and ship in stages 1 to 4. P1 features make it
 | --- | --- | --- | --- |
 | Exercise library | About 150 built-in exercises with primary/secondary muscles, equipment and type (weight+reps, bodyweight, assisted, time, distance). Search and filter by muscle or equipment. Add custom exercises. | P0 | 2 |
 | Templates | Ordered list of exercises with target sets, reps (or a rep range like 8 to 12), weight, rest seconds and notes. Duplicate, rename, reorder. | P0 | 2 |
-| Programs (splits) | A named rotation of templates, such as Push / Pull / Legs or Upper / Lower. Starter programs included: PPL, Upper/Lower, Full Body, Bro split (one muscle a day). | P0 | 2 |
+| Programs (splits) | A named rotation of templates, such as Push / Pull / Legs or Upper / Lower. No programs are preloaded; you create your own. | P0 | 2 |
 | Active workout logger | Per-set rows with weight and reps prefilled from the target or last session. Tick to complete. Add, delete or swap sets and exercises mid-workout. Start an empty workout too. | P0 | 3 |
 | Set types | Warm-up, working, drop set, failure. Optional RPE (1 to 10) or RIR per set. Warm-ups excluded from PRs and volume. | P0 | 3 |
 | Rest timer | Auto-starts after a set. Per-exercise default. +15 s / -15 s / skip. Alerts when done, even on silent. | P0 | 3 |
@@ -57,26 +57,45 @@ P0 features make a usable gym log and ship in stages 1 to 4. P1 features make it
 | Progression suggestions | Rule-based double progression: when all sets hit the top of the rep range, suggest +2.5 kg (upper) or +5 kg (lower) next time. Deload suggestion after repeated misses. | P1 | 6 |
 | Supersets and circuits | Group two or more exercises. Next moves between them in order, and rest starts after the group. | P1 | 6 |
 | Plate calculator | Shows plates per side for a target weight with your bar and plate inventory. | P1 | 6 |
-| Units and settings | kg or lb, default rest, bar weight, plate inventory, haptics, sounds, keep screen awake. | P1 | 6 |
+| Units and settings | kg (default) or lb, default rest, bar weight, plate inventory, haptics, sounds, keep screen awake. | P1 | 6 |
 | Apple Health | Save each workout as a strength training HKWorkout with duration and energy if available. | P1 | 7 |
 | Siri, Shortcuts, Action button, Control Center | "Start Push day", "Log set" and "Start rest timer" as App Intents; a Control Center control and Action button shortcut to start the next workout. | P1 | 7 |
 | Home Screen widgets | Next workout, this week's streak, weekly volume. | P2 | 7 |
 | Body metrics | Body weight log and optional measurements, charted. | P2 | 8 |
 | Notes and photos | Notes per workout and per exercise, such as seat height. | P2 | 8 |
 | Backup and sync | iCloud sync via CloudKit; CSV and JSON export and import. | P2 | 8 |
-| Apple Watch companion | Log sets and see the rest timer from the wrist. Live Activities already appear in the Watch Smart Stack for free. | P2 | Later |
+| Apple Watch companion | Not planned. If a Watch is paired, the Live Activity still appears in its Smart Stack automatically. | P2 | Later |
 
-**Brainstormed extras worth considering later:** a muscle-group heat map of the week's training, a 1RM calculator, "repeat last workout" in one tap, a gym-bag checklist, auto-pause when the phone is idle for 20 minutes, and per-exercise video or form cue links.
+### Supporting features
+
+These build on the core idea. Each one removes a tap, a calculation or a guess during a real session, and each fits into an existing stage without adding a new one.
+
+| Feature | What it does | Priority | Stage |
+| --- | --- | --- | --- |
+| Repeat last workout | One tap on Today starts a copy of any past workout, with its weights as targets. | P0 | 3 |
+| Sticky exercise notes | A note per exercise (seat height, grip, cable pin) shown at the top of that exercise every time you do it. | P0 | 3 |
+| Idle auto-pause | If nothing is logged for 20 minutes, the workout pauses itself, and the app asks whether to resume or finish when you return. Stops 3-hour "workouts" from a forgotten Finish. | P1 | 3 |
+| Up-next preview | The Lock Screen and the logger show the next exercise and its first target, so you can set up the next station during rest. | P0 | 4 |
+| Weekly goal and streak | Set a target of workouts per week. Today shows progress ("2 of 4 this week") and a streak of weeks hit. | P1 | 5 |
+| Muscle heat map | A front and back body map shaded by working sets per muscle this week, with a 10 to 20 sets guideline marker. Shows what you are neglecting. | P1 | 5 |
+| Warm-up set generator | For a heavy compound lift, adds ramped warm-up sets automatically (for example bar x 10, 50% x 5, 70% x 3, 85% x 1), rounded to your plates. | P1 | 6 |
+| Smart rest defaults | Rest suggested from the rep target: about 3 min for 1 to 5 reps, 2 min for 6 to 12, 1 min for 13+. Overridable per exercise. | P1 | 6 |
+| 1RM and percentage calculator | Enter a set to see your estimated 1RM and a table of 50% to 95% loads. | P2 | 6 |
+| Voice logging | "Hey Siri, log 8 reps at 60 kg in RepLock" logs the current set hands-free, using an App Intent with parameters. | P1 | 7 |
+| Training-day reminders | Optional notification on the days you train, at your usual time, with a Start button that opens the next workout. | P2 | 7 |
+| Automatic backups | A weekly JSON backup saved to the Files app (iCloud Drive or on device), keeping the last 8. | P1 | 8 |
 
 ## Lock Screen and Dynamic Island controls
 
 The Clock app's timer overlay is a **Live Activity**. Third-party apps get the same thing through Apple's ActivityKit, shown on the Lock Screen, in the Dynamic Island, in StandBy, in the Apple Watch Smart Stack and in the Mac menu bar. Buttons inside it run **App Intents** (`LiveActivityIntent`), so you can tap them without unlocking the phone.
 
+**Target device: iPhone 13, which has no Dynamic Island.** On it the Live Activity shows on the Lock Screen and in StandBy, and appears as a banner at the top of the screen when an update needs attention, such as rest ending. All controls live in the Lock Screen presentation, so nothing is lost. The Dynamic Island views are still built, because Apple requires every presentation and they appear on newer iPhones and in the simulator.
+
 **What each presentation shows**
 
 | Presentation | Content |
 | --- | --- |
-| Lock Screen (max about 160 pt tall) | Workout name and elapsed time. Current exercise, "Set 3 of 4", target "8 reps @ 60 kg". Rest countdown with a progress bar when resting. Button row: Prev, Log set (primary), Next, Pause/Resume. While resting: -15 s, +15 s, Skip. |
+| Lock Screen (max about 160 pt tall) | Workout name and elapsed time. Current exercise, "Set 3 of 4", target "8 reps @ 60 kg". Rest countdown with a progress bar when resting. -1 / +1 rep buttons beside the rep count. Button row: Prev, Log set (primary), Next, Pause/Resume. While resting: -15 s, +15 s, Skip. |
 | Dynamic Island, compact | Leading: exercise icon or short name. Trailing: rest countdown when resting, otherwise set count "3/4". |
 | Dynamic Island, minimal | A ring showing rest progress, or the set count. |
 | Dynamic Island, expanded (long-press) | Same information and buttons as the Lock Screen, laid out in leading, trailing, center and bottom regions. |
@@ -92,6 +111,8 @@ The Clock app's timer overlay is a **Live Activity**. Third-party apps get the s
 | Pause / Resume | Pauses the workout clock and rest timer. |
 | +15 s / -15 s / Skip | Adjusts or ends the current rest. |
 | Tap anywhere else | Opens the app on the active workout screen via a deep link. |
+
+**-1 rep / +1 rep:** change the reps of the current set before it is logged (for example 8 planned, 7 done), so Log set records what you actually did. Handled by an `AdjustRepsIntent`; the reps can't go below 0.
 
 All buttons are idempotent and carry the set ID they act on, so a double tap or a stale view never logs the wrong set.
 
@@ -113,13 +134,7 @@ All buttons are idempotent and carry the set ID they act on, so a double tap or 
 
 **Templates.** A template is an ordered list of exercise slots. Each slot has target sets, a rep target (fixed like 5, or a range like 8 to 12), a target weight (or "use last"), rest seconds, set type and a note. Slots can be grouped into a superset. Templates are edited with drag-to-reorder and swipe-to-delete.
 
-**Starter content.** The app ships with these programs, all editable:
-
-- **Push / Pull / Legs**: Push (bench, overhead press, incline dumbbell press, lateral raise, triceps pushdown), Pull (deadlift or row, pull-up, cable row, face pull, curl), Legs (squat, Romanian deadlift, leg press, leg curl, calf raise).
-- **Upper / Lower**, 4 days.
-- **Full Body**, 3 days.
-- **Single muscle (bro split)**: Chest, Back, Shoulders, Arms, Legs.
-- **Custom**: start blank, or build from "pick muscles" which suggests exercises for the chosen muscles.
+**No preloaded programs.** The app ships with the exercise library only. You build every template and program yourself, using any format: push/pull/legs, upper/lower, full body, single muscle or fully custom. To speed this up, a "pick muscles" helper suggests exercises for the muscles you choose, and any template can be duplicated.
 
 **Programs.** A program is a rotation of templates. The app remembers where you are and suggests the next one. Optional weekday scheduling (Mon Push, Tue Pull...) can come later.
 
@@ -180,10 +195,10 @@ Pure Apple stack, no third-party dependencies in v1. Fewer dependencies means fe
 
 **Targets**
 
-- `Liftboard` (app).
-- `LiftboardWidgets` (widget extension: Live Activity, later Home Screen widgets and Control Center control).
-- `LiftboardCore` (local Swift package: models, `WorkoutEngine`, progression math, formatters, intents shared by app and extension).
-- `LiftboardTests` (Swift Testing unit tests) and `LiftboardUITests` (XCUITest).
+- `RepLock` (app).
+- `RepLockWidgets` (widget extension: Live Activity, later Home Screen widgets and Control Center control).
+- `RepLockCore` (local Swift package: models, `WorkoutEngine`, progression math, formatters, intents shared by app and extension).
+- `RepLockTests` (Swift Testing unit tests) and `RepLockUITests` (XCUITest).
 
 **Key components**
 
@@ -209,7 +224,7 @@ A tap on the Lock Screen and a tap in the app run the same code path, so the two
 - **Native first.** SF Pro and SF Symbols, system colours with one accent colour, standard sheets, swipe actions, context menus and the Liquid Glass look of current iOS. No custom navigation patterns.
 - **Feedback.** Light haptic on set complete, success haptic and a badge on a PR, a distinct haptic when rest ends.
 - **Accessible.** Dynamic Type up to the largest accessibility sizes without truncating numbers, VoiceOver labels on every control including the Live Activity, Reduce Motion respected, colour never the only signal.
-- **Empty states that teach.** First launch offers "Pick a starter program" or "Build your own" instead of a blank screen.
+- **Empty states that teach.** First launch walks you through building your first template instead of showing a blank screen.
 
 ## Testing and quality
 
@@ -217,7 +232,7 @@ A tap on the Lock Screen and a tap in the app run the same code path, so the two
 
 | Layer | Tool | What it covers | Bar |
 | --- | --- | --- | --- |
-| Unit | Swift Testing | `WorkoutEngine` transitions, progression rules, e1RM and volume math, unit conversion, PR detection, plate calculator | 90%+ line coverage of `LiftboardCore` |
+| Unit | Swift Testing | `WorkoutEngine` transitions, progression rules, e1RM and volume math, unit conversion, PR detection, plate calculator | 90%+ line coverage of `RepLockCore` |
 | Persistence | Swift Testing with in-memory SwiftData | Create, edit, delete, ordering, template snapshot rules, migrations | Every model and migration |
 | Intents | Swift Testing | Each `LiveActivityIntent` changes state correctly, is idempotent, and ignores a stale set ID | Every intent |
 | UI | XCUITest | Create template, start workout, log sets, finish, see history; launch with a seeded active workout and resume | One test per core use case |
@@ -235,36 +250,39 @@ Eight stages, each sized for one build session and each ending in an app you can
 
 | Stage | Goal | Delivers | Done when |
 | --- | --- | --- | --- |
-| 1. Foundation | Project skeleton that builds and runs | Xcode project generated from a spec file (XcodeGen), app + widget extension + `LiftboardCore` package, App Group, SwiftData container and schema v1, four empty tabs, settings store, CI that builds and runs tests on a macOS runner | App launches on your iPhone; CI is green |
-| 2. Library and templates | Plan your training | Seeded exercise library, search and filters, custom exercises, template editor (sets, rep ranges, weight, rest, reorder), programs with rotation, starter programs (PPL, Upper/Lower, Full Body, bro split) | You can build your PPL split and it survives a relaunch |
-| 3. Workout logger | Log a full session in the app | `WorkoutEngine`, active workout screen, set rows with prefill and steppers, set types and RPE, add/swap/reorder mid-workout, in-app rest timer, autosave and crash resume, finish summary | A full workout logs correctly; killing the app mid-workout loses nothing |
-| 4. Lock Screen controls | The Clock-style overlay | Live Activity on Lock Screen, Dynamic Island, StandBy and Watch Smart Stack; Log set, Next, Prev, Pause/Resume, +/-15 s, Skip intents; AlarmKit rest alert with notification fallback | Whole workout can be run from the Lock Screen with the phone locked |
-| 5. History and progress | See what you did and how you are improving | History calendar and list, edit past workouts, last-time hints, PR detection and badges, Swift Charts for e1RM, volume and weekly sets per muscle | Charts and PRs match a hand-checked sample |
-| 6. Smart training | Make the next session easier | Double progression suggestions and deloads, supersets and circuits, plate calculator, units and bar/plate settings, "update template from workout" | Suggestions follow the rules in unit tests |
-| 7. System integration | Use it from anywhere on the phone | Apple Health export, Siri and Shortcuts intents, Action button and Control Center control, Home Screen widgets | Start a workout from Control Center; it appears in Health |
-| 8. Polish and data safety | Ready for daily use for years | Body weight log, notes, CSV/JSON export and import, optional iCloud sync, accessibility audit, performance pass, app icon, TestFlight build | Full test suite and manual checklist pass on device |
+| 1. Foundation | Project skeleton that builds and runs | Xcode project generated from a spec file (XcodeGen), app + widget extension + `RepLockCore` package, App Group, SwiftData container and schema v1, four empty tabs, settings store, GitHub Actions macOS CI that builds, tests and uploads to TestFlight, App Store Connect API key set up as repo secrets | App installs on your iPhone from TestFlight; CI is green |
+| 2. Library and templates | Plan your training | Seeded exercise library, search and filters, custom exercises, template editor (sets, rep ranges, weight, rest, reorder), programs with rotation, "pick muscles" exercise suggestions | You can build your PPL split and it survives a relaunch |
+| 3. Workout logger | Log a full session in the app | `WorkoutEngine`, active workout screen, set rows with prefill and steppers, set types and RPE, add/swap/reorder mid-workout, in-app rest timer, autosave and crash resume, finish summary, repeat last workout, sticky exercise notes, idle auto-pause | A full workout logs correctly; killing the app mid-workout loses nothing |
+| 4. Lock Screen controls | The Clock-style overlay | Live Activity on Lock Screen, Dynamic Island, StandBy and Watch Smart Stack; Log set, -1/+1 rep, Next, Prev, Pause/Resume, +/-15 s, Skip intents; AlarmKit rest alert with notification fallback | Whole workout can be run from the Lock Screen with the phone locked |
+| 5. History and progress | See what you did and how you are improving | History calendar and list, edit past workouts, last-time hints, PR detection and badges, Swift Charts for e1RM, volume and weekly sets per muscle, muscle heat map, weekly goal and streak | Charts and PRs match a hand-checked sample |
+| 6. Smart training | Make the next session easier | Double progression suggestions and deloads, supersets and circuits, plate calculator, warm-up set generator, smart rest defaults, 1RM calculator, units and bar/plate settings, "update template from workout" | Suggestions follow the rules in unit tests |
+| 7. System integration | Use it from anywhere on the phone | Apple Health export, Siri and Shortcuts intents, Action button and Control Center control, Home Screen widgets, voice logging, training-day reminders | Start a workout from Control Center; it appears in Health |
+| 8. Polish and data safety | Ready for daily use for years | Body weight log, notes, CSV/JSON export and import, automatic weekly backups, optional iCloud sync, accessibility audit, performance pass, app icon, TestFlight build | Full test suite and manual checklist pass on device |
 
-After stage 8, optional work: an Apple Watch app and App Store submission.
+After stage 8, optional work: App Store submission.
 
 ## What building needs
 
-The code can be written in this project's cloud environment, but an iOS app can only be compiled, signed and installed with Xcode on a Mac. Installing software in the cloud environment does not change that, because it runs Linux.
+There is no Mac, so every build runs on a cloud Mac (a GitHub Actions macOS runner) and reaches the iPhone through TestFlight. The target device is an **iPhone 13 on iOS 27.2.1**. That rules out installing from Xcode over a cable, and it relies on the paid Apple Developer Program membership, which you have. This is the fixed build path for every stage.
 
 **You need**
 
-| Item | Why | Notes |
+| Item | Why | Status |
 | --- | --- | --- |
-| A Mac with the current Xcode (Xcode 27) | Compile, run the simulator, sign and install on your phone | Free from the Mac App Store. Apple requires the iOS 27 SDK for App Store uploads from April 2027 ([Apple news](https://9to5mac.com/2026/09/10/apple-now-accepting-app-store-submissions-built-for-ios-27-macos-27-more/)). |
-| An iPhone on iOS 26 or later, ideally with a Dynamic Island | Lock Screen, Dynamic Island and AlarmKit can only be fully tested on a real device | The simulator shows Live Activities but not real gym use. |
-| Apple Developer Program membership (recommended) | Install builds that don't expire, use TestFlight, and enable capabilities such as iCloud sync | USD 99 per year. A free Apple ID can install on your own phone, but those builds expire after 7 days and some capabilities are paid-only; see Apple's [capability list](https://developer.apple.com/help/account/reference/supported-capabilities-ios/). |
-| A GitHub repository | Where each stage's code lands, reviewed as a pull request | Private repo in your account; I can create it when we start stage 1. |
+| Apple Developer Program membership (USD 99 per year) | Signing certificates, App Store Connect and TestFlight. Without a Mac, TestFlight is the only reliable way to install a build. | Have it |
+| App Store Connect API key | Lets the CI runner sign and upload builds without a Mac | Created once in App Store Connect, stored as GitHub repository secrets |
+| TestFlight app on the iPhone | Installs each new build; builds stay installable for 90 days | Free from the App Store |
+| iPhone 13, iOS 27.2.1 | Test device | Have it. Meets the iOS 26 minimum. |
+| Private GitHub repository | Code, pull requests and the CI that builds the app | To be created at stage 1 |
 
-**How each build session will work**
+**How each build session works without a Mac**
 
 1. I write the stage's code and tests in the GitHub repo and open a pull request.
-2. A GitHub Actions macOS runner builds the app and runs the unit tests on a simulator, so the code is checked before it reaches you. (Private repos use paid Actions minutes beyond the free allowance, and macOS minutes count extra.)
-3. You pull the branch on your Mac, open the project in Xcode, choose your iPhone and press Run. Alternatively, connect your Mac to this project and I can run `xcodebuild` and the tests there for you.
-4. You try it at the gym and tell me what to fix; fixes go into the same stage before we move on.
+2. A GitHub Actions macOS runner with Xcode 27 builds the app and runs the unit and UI tests on an iOS simulator.
+3. When the pull request is merged, the runner archives the app, signs it with the API key (automatic signing via `xcodebuild -allowProvisioningUpdates`, or fastlane match), and uploads it to TestFlight.
+4. A few minutes later TestFlight on your iPhone offers the new build. You try it at the gym and tell me what to fix.
+
+**Cost and limits of this setup.** GitHub bills macOS runner minutes at a higher rate than Linux, and private repositories only get a monthly allowance of free minutes; a build with tests takes roughly 10 to 20 minutes. Simulator screenshots from CI are attached to each pull request so you can see the UI before installing. Things a simulator can't show well, such as Lock Screen buttons while locked and the AlarmKit alert on silent, are checked on your iPhone through TestFlight.
 
 ## Risks and open questions
 
@@ -272,19 +290,13 @@ The code can be written in this project's cloud environment, but an iOS app can 
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Live Activity buttons can only act on what the intent knows, and the Lock Screen can't take typed input | Logging non-planned reps from the Lock Screen isn't possible | Log set uses planned numbers; correct in the app. Optional "-1 rep" / "+1 rep" buttons can be tested in stage 4. |
+| Live Activity buttons can only act on what the intent knows, and the Lock Screen can't take typed input | Logging non-planned reps from the Lock Screen isn't possible | Log set uses planned numbers; correct in the app. -1 / +1 rep buttons adjust the current set's reps before logging. |
 | User disables Live Activities or denies AlarmKit | No Lock Screen overlay or loud rest alert | Detect and show a clear prompt to Settings; notification fallback. |
 | The system may throttle frequent Live Activity updates | Lagging display | Update only on user actions; timers render themselves via `Text(timerInterval:)`. |
 | SwiftData migration bugs | Data loss | Versioned schemas from stage 1, migration tests, export before every migration. |
-| No Mac available | Nothing can be installed | Must be resolved before stage 1 ships to a phone. |
+| No Mac available | No local Xcode, simulator or cable install; slower fix-and-try loop | Build, test and sign on GitHub Actions macOS runners; install through TestFlight. |
 | iOS API changes yearly | Broken features after a major update | No third-party dependencies; availability checks; retest each September. |
 
-**Open questions for you**
+**Decisions made**
 
-- [ ] Do you have a Mac with Xcode, and which iPhone model and iOS version do you use?
-- [ ] Free Apple ID or paid Apple Developer Program?
-- [ ] kg or lb by default?
-- [ ] Is "Liftboard" fine as a working name?
-- [ ] Should Log set on the Lock Screen also offer -1 / +1 rep buttons, or keep the row minimal?
-- [ ] Is an Apple Watch app something you want soon, or later?
-- [ ] Any exercises or a current program you want preloaded exactly?
+All open questions are answered: no Mac, so builds go through GitHub Actions and TestFlight; iPhone 13 on iOS 27.2.1; paid Apple Developer Program account; kg is the default unit; the Lock Screen gets -1 / +1 rep buttons; no Apple Watch app; the app is called RepLock; no workout programs are preloaded.

@@ -1,0 +1,61 @@
+import Foundation
+import Observation
+
+/// User settings, stored in the App Group's UserDefaults so the app, widget extension and intents all read the same values.
+@MainActor
+@Observable
+public final class AppSettings {
+    public static let shared = AppSettings(defaults: UserDefaults(suiteName: RepLockConstants.appGroupID) ?? .standard)
+
+    enum Key {
+        static let unit = "settings.unit"
+        static let defaultRestSeconds = "settings.defaultRestSeconds"
+        static let barWeightKg = "settings.barWeightKg"
+        static let plateInventoryKg = "settings.plateInventoryKg"
+        static let weightStepKg = "settings.weightStepKg"
+        static let hapticsEnabled = "settings.hapticsEnabled"
+        static let soundsEnabled = "settings.soundsEnabled"
+        static let keepAwake = "settings.keepAwake"
+        static let weeklyGoal = "settings.weeklyGoal"
+        static let idleAutoPauseMinutes = "settings.idleAutoPauseMinutes"
+    }
+
+    public static let defaultPlatesKg: [Double] = [25, 20, 15, 10, 5, 2.5, 1.25]
+
+    @ObservationIgnored private let defaults: UserDefaults
+
+    public var unit: WeightUnit { didSet { defaults.set(unit.rawValue, forKey: Key.unit) } }
+    public var defaultRestSeconds: Int { didSet { defaults.set(defaultRestSeconds, forKey: Key.defaultRestSeconds) } }
+    public var barWeightKg: Double { didSet { defaults.set(barWeightKg, forKey: Key.barWeightKg) } }
+    public var plateInventoryKg: [Double] { didSet { defaults.set(plateInventoryKg, forKey: Key.plateInventoryKg) } }
+    /// Stepper increment, stored in kg. 2.5 kg by default; set to `WeightUnit.lb.toKg(5)` for pounds.
+    public var weightStepKg: Double { didSet { defaults.set(weightStepKg, forKey: Key.weightStepKg) } }
+    public var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Key.hapticsEnabled) } }
+    public var soundsEnabled: Bool { didSet { defaults.set(soundsEnabled, forKey: Key.soundsEnabled) } }
+    public var keepAwake: Bool { didSet { defaults.set(keepAwake, forKey: Key.keepAwake) } }
+    public var weeklyGoal: Int { didSet { defaults.set(weeklyGoal, forKey: Key.weeklyGoal) } }
+    /// 0 turns idle auto-pause off.
+    public var idleAutoPauseMinutes: Int { didSet { defaults.set(idleAutoPauseMinutes, forKey: Key.idleAutoPauseMinutes) } }
+
+    public init(defaults: UserDefaults) {
+        self.defaults = defaults
+        unit = defaults.string(forKey: Key.unit).flatMap(WeightUnit.init(rawValue:)) ?? .kg
+        defaultRestSeconds = defaults.object(forKey: Key.defaultRestSeconds) as? Int ?? 120
+        barWeightKg = defaults.object(forKey: Key.barWeightKg) as? Double ?? 20
+        plateInventoryKg = defaults.array(forKey: Key.plateInventoryKg) as? [Double] ?? Self.defaultPlatesKg
+        weightStepKg = defaults.object(forKey: Key.weightStepKg) as? Double ?? 2.5
+        hapticsEnabled = defaults.object(forKey: Key.hapticsEnabled) as? Bool ?? true
+        soundsEnabled = defaults.object(forKey: Key.soundsEnabled) as? Bool ?? true
+        keepAwake = defaults.object(forKey: Key.keepAwake) as? Bool ?? true
+        weeklyGoal = defaults.object(forKey: Key.weeklyGoal) as? Int ?? 4
+        idleAutoPauseMinutes = defaults.object(forKey: Key.idleAutoPauseMinutes) as? Int ?? 20
+    }
+
+    /// Settings backed by a throwaway suite, for tests and previews.
+    public static func ephemeral() -> AppSettings {
+        let name = "replock.ephemeral.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name) ?? .standard
+        defaults.removePersistentDomain(forName: name)
+        return AppSettings(defaults: defaults)
+    }
+}
