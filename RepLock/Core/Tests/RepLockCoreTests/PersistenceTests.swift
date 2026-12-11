@@ -190,7 +190,9 @@ struct SessionControllerTests {
         await f.controller.settle()
         #expect(summary.completedSets == 5)
         #expect(summary.exerciseCount == 2)
-        #expect(summary.totalVolumeKg == 7 * 60 + 2 * 8 * 60 + 2 * 12 * 14)
+        // Bench 7 × 60 + 2 × 8 × 60, Fly 2 × 12 × 14.
+        let expectedVolume: Double = 420 + 960 + 336
+        #expect(summary.totalVolumeKg == expectedVolume)
         #expect(summary.newRecords.isEmpty) // first time
         #expect(f.controller.activeWorkout == nil)
         #expect(f.history.finishedWorkouts().count == 1)
