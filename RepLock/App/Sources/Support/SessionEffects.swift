@@ -32,8 +32,11 @@ final class SessionEffects: WorkoutSessionEffects {
     }
 
     func workoutChanged(_ status: WorkoutLiveStatus) async {
-        guard let activity = activity(for: status.workoutId) else { return }
-        await activity.update(ActivityContent(state: status, staleDate: nil, relevanceScore: 100))
+        // Look the activity up here, not through a main-actor helper, so it stays a local
+        // value that can be sent to ActivityKit (Activity is not Sendable).
+        for activity in Activity<WorkoutActivityAttributes>.activities where activity.attributes.workoutId == status.workoutId {
+            await activity.update(ActivityContent(state: status, staleDate: nil, relevanceScore: 100))
+        }
     }
 
     func workoutEnded(workoutId: UUID, finalStatus: WorkoutLiveStatus?) async {
@@ -62,10 +65,6 @@ final class SessionEffects: WorkoutSessionEffects {
         for activity in Activity<WorkoutActivityAttributes>.activities where activity.attributes.workoutId != activeWorkoutId {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
-    }
-
-    private func activity(for workoutId: UUID) -> Activity<WorkoutActivityAttributes>? {
-        Activity<WorkoutActivityAttributes>.activities.first { $0.attributes.workoutId == workoutId }
     }
 }
 
