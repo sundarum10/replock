@@ -65,6 +65,9 @@ targets:
             CFBundleURLSchemes:
               - replock
         ITSAppUsesNonExemptEncryption: false
+        # Show Documents (weekly backups, exports) in the Files app under On My iPhone > RepLock.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
     entitlements:
       path: App/Support/RepLock.entitlements
       properties:

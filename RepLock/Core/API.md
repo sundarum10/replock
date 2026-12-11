@@ -2,7 +2,7 @@
 
 RepLockCore is the local Swift package at `RepLock/Core`. It holds the data layer and workout logic for the app and the widget extension. There is no server. `import RepLockCore` in both targets.
 
-Status: v1 (stage 1 to 7 scope), matches the code as of 2026-12-11. This file is the contract between Core and the App/Widget code. If a name here changes, this file changes in the same commit.
+Status: v1 (stage 1 to 8 scope), matches the code as of 2026-12-11. This file is the contract between Core and the App/Widget code. If a name here changes, this file changes in the same commit.
 
 ## Repository layout
 
@@ -272,6 +272,23 @@ public struct WidgetSnapshot: Codable {    // what widgets show; the app writes 
 }
 ```
 
+## Backup, export and body metrics (stage 8, `Backup/`)
+
+```swift
+public struct RepLockBackup: Codable { version, exportedAt, exercises, templates, programs, workouts, bodyMetrics
+    func encoded() throws -> Data; static func decode(_:) throws -> RepLockBackup }   // JSON, ISO 8601 dates, kg
+public enum SetCSV { columns; write(_ rows: [Row]) -> String; read(_ text:) throws -> [Row] }   // one row per set
+public enum BackupPolicy { isDue(lastBackup:now:), fileName(for:), filesToDelete(_:keep:) }   // weekly, keep 8
+public struct ImportReport { exercises, templates, programs, workouts, bodyMetrics, skipped, summary }
+@MainActor public final class BackupService(context:) {
+    makeBackup(now:) -> RepLockBackup; csvRows() -> [SetCSV.Row]
+    importBackup(_:) -> ImportReport; importCSV(_:) -> ImportReport   // merge: same id is skipped, so re-importing is harmless
+}
+@MainActor public final class BodyMetricRepository(context:) { entries(_ kind:), add(_:value:date:), delete(_:) }
+```
+
+Import matches exercises by id, then built-in library key, then name; anything else becomes a custom exercise. Personal records are not recomputed for imported workouts.
+
 ## Settings
 
 ```swift
@@ -292,6 +309,8 @@ public struct WidgetSnapshot: Codable {    // what widgets show; the app writes 
     public var remindersEnabled: Bool                         // false
     public var reminderWeekdays: [Int]                        // [2, 4, 6], 1 = Sunday
     public var reminderMinutes: Int                           // 1080 (18:00)
+    public var autoBackups: Bool                              // true, weekly to Documents/Backups
+    public var lastBackupAt: Date?
     nonisolated public static let defaultPlatesKg: [Double]
 }
 ```
@@ -359,4 +378,4 @@ Rules it enforces: Log set records planned reps (after -1/+1) and weight, starts
 
 ## Testing
 
-`swift test` in `RepLock/Core` runs the pure tests anywhere (73 pass on Linux, Swift 6.2). CI runs the full suite, including the SwiftData and controller tests, on an iOS simulator.
+`swift test` in `RepLock/Core` runs the pure tests anywhere (79 pass on Linux, Swift 6.2). CI runs the full suite, including the SwiftData and controller tests, on an iOS simulator.

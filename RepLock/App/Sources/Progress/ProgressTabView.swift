@@ -31,7 +31,14 @@ struct ProgressTabView: View {
                         .listRowBackground(Color.clear)
                 } else {
                     Section("This week") {
+                        MuscleMapView(sets: WeeklyMuscleSets.counts(for: finished))
+                            .padding(.vertical, 4)
                         WeeklyMuscleSets(workouts: finished)
+                    }
+                    Section("Body") {
+                        NavigationLink { BodyWeightView() } label: {
+                            Label("Body weight", systemImage: "scalemass")
+                        }
                     }
                     Section("Exercises") {
                         ForEach(exercises) { e in
@@ -50,7 +57,8 @@ struct ProgressTabView: View {
 struct WeeklyMuscleSets: View {
     let workouts: [Workout]
 
-    private var counts: [(muscle: Muscle, sets: Int)] {
+    /// Working sets per primary muscle in the current week.
+    static func counts(for workouts: [Workout]) -> [Muscle: Int] {
         var c: [Muscle: Int] = [:]
         let cal = Calendar.current
         for w in workouts where cal.isDate(w.startedAt, equalTo: .now, toGranularity: .weekOfYear) {
@@ -59,7 +67,11 @@ struct WeeklyMuscleSets: View {
                 c[muscle, default: 0] += ex.orderedSets.filter { $0.isCompleted && $0.setType.countsForRecords }.count
             }
         }
-        return c.map { ($0.key, $0.value) }.sorted { $0.sets > $1.sets }
+        return c
+    }
+
+    private var counts: [(muscle: Muscle, sets: Int)] {
+        Self.counts(for: workouts).map { ($0.key, $0.value) }.sorted { $0.sets > $1.sets }
     }
 
     var body: some View {
