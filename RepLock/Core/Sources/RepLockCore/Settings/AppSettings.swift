@@ -24,6 +24,8 @@ public final class AppSettings {
         static let remindersEnabled = "settings.remindersEnabled"
         static let reminderWeekdays = "settings.reminderWeekdays"
         static let reminderMinutes = "settings.reminderMinutes"
+        static let autoBackups = "settings.autoBackups"
+        static let lastBackupAt = "settings.lastBackupAt"
     }
 
     nonisolated public static let defaultPlatesKg: [Double] = [25, 20, 15, 10, 5, 2.5, 1.25]
@@ -54,6 +56,9 @@ public final class AppSettings {
     public var reminderWeekdays: [Int] { didSet { defaults.set(reminderWeekdays, forKey: Key.reminderWeekdays) } }
     /// Reminder time in minutes after midnight (default 18:00).
     public var reminderMinutes: Int { didSet { defaults.set(reminderMinutes, forKey: Key.reminderMinutes) } }
+    /// Weekly JSON backup to the app's Documents/Backups folder (visible in the Files app), keeping the last 8.
+    public var autoBackups: Bool { didSet { defaults.set(autoBackups, forKey: Key.autoBackups) } }
+    public var lastBackupAt: Date? { didSet { defaults.set(lastBackupAt, forKey: Key.lastBackupAt) } }
 
     public init(defaults: UserDefaults) {
         self.defaults = defaults
@@ -73,6 +78,8 @@ public final class AppSettings {
         remindersEnabled = defaults.object(forKey: Key.remindersEnabled) as? Bool ?? false
         reminderWeekdays = defaults.array(forKey: Key.reminderWeekdays) as? [Int] ?? [2, 4, 6]
         reminderMinutes = defaults.object(forKey: Key.reminderMinutes) as? Int ?? 18 * 60
+        autoBackups = defaults.object(forKey: Key.autoBackups) as? Bool ?? true
+        lastBackupAt = defaults.object(forKey: Key.lastBackupAt) as? Date
     }
 
     /// Settings backed by a throwaway suite, for tests and previews.

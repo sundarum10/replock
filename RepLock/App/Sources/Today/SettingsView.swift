@@ -68,6 +68,13 @@ struct SettingsView: View {
                     Text("Each finished workout is saved as Traditional Strength Training, with its active time. You can change access in the Health app.")
                 }
                 RemindersSection(workoutDates: workouts.filter(\.uiIsFinished).map(\.startedAt))
+                Section {
+                    NavigationLink {
+                        DataView()
+                    } label: {
+                        Label("Backup and export", systemImage: "externaldrive")
+                    }
+                }
                 Section("Goal") {
                     Stepper(value: $settings.weeklyGoal, in: 1...7) {
                         LabeledContent("Workouts per week", value: "\(settings.weeklyGoal)")

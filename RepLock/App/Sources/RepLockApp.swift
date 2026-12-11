@@ -46,7 +46,10 @@ struct RepLockApp: App {
         }
         .modelContainer(RepLockStore.shared)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { WorkoutSessionController.shared.checkIdle() }
+            if phase == .active {
+                WorkoutSessionController.shared.checkIdle()
+                BackupManager.runIfDue(context: RepLockStore.shared.mainContext)
+            }
             if phase == .background {
                 WidgetSync.update()
                 RepLockShortcuts.updateAppShortcutParameters()
