@@ -12,5 +12,7 @@ struct RepLockWidgetsIntentsPackage: AppIntentsPackage {
 struct RepLockWidgetsBundle: WidgetBundle {
     var body: some Widget {
         WorkoutLiveActivity()
+        WeekWidget()
+        StartWorkoutControl()
     }
 }

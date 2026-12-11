@@ -181,19 +181,6 @@ struct TodayView: View {
 
     /// Weeks in a row, ending this week or last, where the weekly goal was hit.
     private func streakText(goal: Int) -> String {
-        let cal = Calendar.current
-        var counts: [Date: Int] = [:]
-        for w in finished {
-            if let start = cal.dateInterval(of: .weekOfYear, for: w.startedAt)?.start {
-                counts[start, default: 0] += 1
-            }
-        }
-        guard var week = cal.dateInterval(of: .weekOfYear, for: .now)?.start else { return "" }
-        var streak = counts[week, default: 0] >= goal ? 1 : 0
-        while let prev = cal.date(byAdding: .weekOfYear, value: -1, to: week), counts[prev, default: 0] >= goal {
-            streak += 1
-            week = prev
-        }
-        return streak == 0 ? "No streak yet" : "\(streak)-week streak"
+        WeeklyStreak.streakText(WeeklyStreak.streak(dates: finished.map(\.startedAt), goal: goal, now: .now))
     }
 }

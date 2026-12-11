@@ -20,6 +20,10 @@ public final class AppSettings {
         static let idleAutoPauseMinutes = "settings.idleAutoPauseMinutes"
         static let autoWarmups = "settings.autoWarmups"
         static let autoProgression = "settings.autoProgression"
+        static let saveToHealth = "settings.saveToHealth"
+        static let remindersEnabled = "settings.remindersEnabled"
+        static let reminderWeekdays = "settings.reminderWeekdays"
+        static let reminderMinutes = "settings.reminderMinutes"
     }
 
     nonisolated public static let defaultPlatesKg: [Double] = [25, 20, 15, 10, 5, 2.5, 1.25]
@@ -42,6 +46,14 @@ public final class AppSettings {
     public var autoWarmups: Bool { didSet { defaults.set(autoWarmups, forKey: Key.autoWarmups) } }
     /// Apply double progression (+step, hold or deload) to "use last" weights when a workout starts from a template.
     public var autoProgression: Bool { didSet { defaults.set(autoProgression, forKey: Key.autoProgression) } }
+    /// Save each finished workout to Apple Health as strength training. Off until the person turns it on and allows access.
+    public var saveToHealth: Bool { didSet { defaults.set(saveToHealth, forKey: Key.saveToHealth) } }
+    /// Training-day reminders.
+    public var remindersEnabled: Bool { didSet { defaults.set(remindersEnabled, forKey: Key.remindersEnabled) } }
+    /// Weekdays for reminders, 1 = Sunday … 7 = Saturday.
+    public var reminderWeekdays: [Int] { didSet { defaults.set(reminderWeekdays, forKey: Key.reminderWeekdays) } }
+    /// Reminder time in minutes after midnight (default 18:00).
+    public var reminderMinutes: Int { didSet { defaults.set(reminderMinutes, forKey: Key.reminderMinutes) } }
 
     public init(defaults: UserDefaults) {
         self.defaults = defaults
@@ -57,6 +69,10 @@ public final class AppSettings {
         idleAutoPauseMinutes = defaults.object(forKey: Key.idleAutoPauseMinutes) as? Int ?? 20
         autoWarmups = defaults.object(forKey: Key.autoWarmups) as? Bool ?? true
         autoProgression = defaults.object(forKey: Key.autoProgression) as? Bool ?? true
+        saveToHealth = defaults.object(forKey: Key.saveToHealth) as? Bool ?? false
+        remindersEnabled = defaults.object(forKey: Key.remindersEnabled) as? Bool ?? false
+        reminderWeekdays = defaults.array(forKey: Key.reminderWeekdays) as? [Int] ?? [2, 4, 6]
+        reminderMinutes = defaults.object(forKey: Key.reminderMinutes) as? Int ?? 18 * 60
     }
 
     /// Settings backed by a throwaway suite, for tests and previews.
