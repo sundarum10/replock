@@ -32,13 +32,20 @@ final class WorkoutPresentation {
     }
 
     func finish(_ session: WorkoutSessionController, updateTemplate: Bool) {
+        let workout = session.activeWorkout
         let result = session.finish(updateTemplate: updateTemplate)
         isLoggerPresented = false
         if let result { summary = SummaryItem(summary: result) }
+        if let result, let workout, AppSettings.shared.saveToHealth {
+            let start = workout.startedAt
+            Task { await HealthExporter.save(workoutId: result.workoutId, name: result.name, start: start, activeDuration: result.duration) }
+        }
+        WidgetSync.update()
     }
 
     func discard(_ session: WorkoutSessionController) {
         session.discard()
         isLoggerPresented = false
+        WidgetSync.update()
     }
 }

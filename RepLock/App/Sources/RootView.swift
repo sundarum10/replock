@@ -6,6 +6,8 @@ struct RootView: View {
     @Environment(WorkoutPresentation.self) private var presentation
     @Environment(WorkoutSessionController.self) private var session
     @Environment(AppSettings.self) private var settings
+    @Environment(AppRouter.self) private var router
+    @Environment(\.modelContext) private var context
     @State private var tab: AppTab = .today
 
     enum AppTab: Hashable { case today, templates, history, progress }
@@ -50,9 +52,39 @@ struct RootView: View {
             // Crash resume: a workout that was active when the app died reopens.
             if session.activeWorkout != nil { presentation.isLoggerPresented = true }
         }
+        // A workout started from Siri, Shortcuts or Control Center opens the logger.
+        .onChange(of: session.activeWorkout?.id) { old, new in
+            if new != nil, old == nil { presentation.isLoggerPresented = true }
+            WidgetSync.update()
+        }
+        .onChange(of: router.pending, initial: true) { _, route in
+            guard let route else { return }
+            router.pending = nil
+            handle(route)
+        }
         // Keep the screen awake while a workout runs, if the setting is on.
         .onChange(of: session.activeWorkout == nil || !settings.keepAwake, initial: true) { _, idleAllowed in
             UIApplication.shared.isIdleTimerDisabled = !idleAllowed
+        }
+    }
+}
+
+extension RootView {
+    /// Widget taps, reminder notifications and deep links.
+    fileprivate func handle(_ route: AppRouter.Route) {
+        if session.activeWorkout != nil {
+            presentation.isLoggerPresented = true
+            return
+        }
+        switch route {
+        case .openWorkout:
+            tab = .today
+        case .startNext:
+            if let next = ProgramRepository(context: context).nextTemplate() {
+                presentation.start(session) { try session.start(template: next) }
+            } else {
+                tab = .today
+            }
         }
     }
 }

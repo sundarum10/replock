@@ -2,7 +2,7 @@
 
 RepLockCore is the local Swift package at `RepLock/Core`. It holds the data layer and workout logic for the app and the widget extension. There is no server. `import RepLockCore` in both targets.
 
-Status: v1 (stage 1 to 6 scope), matches the code as of 2026-12-11. This file is the contract between Core and the App/Widget code. If a name here changes, this file changes in the same commit.
+Status: v1 (stage 1 to 7 scope), matches the code as of 2026-12-11. This file is the contract between Core and the App/Widget code. If a name here changes, this file changes in the same commit.
 
 ## Repository layout
 
@@ -249,6 +249,29 @@ public struct WorkoutLiveStatus: Codable, Hashable, Sendable {
 
 Register them with `RepLockCoreIntents` (an `AppIntentsPackage`) in both the app and the widget extension. Use `Button(intent: LogSetIntent(setId: status.currentSetId!.uuidString))` etc. in the widget.
 
+## Siri, Shortcuts and Control Center intents (stage 7, `SiriIntents.swift`)
+
+| Intent | Parameters | Effect |
+| --- | --- | --- |
+| `StartWorkoutIntent` | `template: TemplateEntity?` | opens the app and starts that template, or the active program's next one. Used by Siri, Shortcuts, the Action button and the Control Center control |
+| `LogRepsIntent` | `reps: Int` (asked for), `weight: Double?` in the user's unit | voice logging: logs the current set with those numbers |
+| `StartRestTimerIntent` | `seconds: Int?` | rest timer; defaults to the current exercise's rest |
+
+`TemplateEntity` (`id`, `name`) with `TemplateQuery` (`EntityStringQuery`). The app's `AppShortcutsProvider` (`RepLockShortcuts`) lives in the App target and calls `updateAppShortcutParameters()` at launch and on background.
+
+## Widgets data (stage 7, `TrainingInsights.swift`)
+
+```swift
+public enum WeeklyStreak { count(in:weekOf:calendar:), streak(dates:goal:now:calendar:), streakText(_:) }
+public enum TrainingPattern { usualStartMinutes(_:calendar:), usualWeekdays(_:weeks:now:calendar:), timeLabel(minutes:calendar:) }
+public struct WidgetSnapshot: Codable {    // what widgets show; the app writes it, the extension only reads
+    nextTemplateName, programName, activeWorkoutName, weeklyGoal, unit, recent: [Day(date, volumeKg)], updatedAt
+    workoutsThisWeek(now:), streak(now:), volumeThisWeekKg(now:)
+    save(to:), static load(from:), static sharedDefaults, static placeholder
+    @MainActor static make(context:settings:activeWorkoutName:now:)   // SwiftData builder
+}
+```
+
 ## Settings
 
 ```swift
@@ -265,6 +288,10 @@ Register them with `RepLockCoreIntents` (an `AppIntentsPackage`) in both the app
     public var idleAutoPauseMinutes: Int                      // 20, 0 = off
     public var autoWarmups: Bool                              // true
     public var autoProgression: Bool                          // true
+    public var saveToHealth: Bool                             // false
+    public var remindersEnabled: Bool                         // false
+    public var reminderWeekdays: [Int]                        // [2, 4, 6], 1 = Sunday
+    public var reminderMinutes: Int                           // 1080 (18:00)
     nonisolated public static let defaultPlatesKg: [Double]
 }
 ```
@@ -332,4 +359,4 @@ Rules it enforces: Log set records planned reps (after -1/+1) and weight, starts
 
 ## Testing
 
-`swift test` in `RepLock/Core` runs the pure tests anywhere (68 pass on Linux, Swift 6.2). CI runs the full suite, including the SwiftData and controller tests, on an iOS simulator.
+`swift test` in `RepLock/Core` runs the pure tests anywhere (73 pass on Linux, Swift 6.2). CI runs the full suite, including the SwiftData and controller tests, on an iOS simulator.

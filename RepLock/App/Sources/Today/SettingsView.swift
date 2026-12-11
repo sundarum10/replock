@@ -1,9 +1,11 @@
 import SwiftUI
+import SwiftData
 import RepLockCore
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppSettings.self) private var settings
+    @Query(sort: \Workout.startedAt, order: .reverse) private var workouts: [Workout]
 
     var body: some View {
         @Bindable var settings = settings
@@ -51,6 +53,21 @@ struct SettingsView: View {
                 } footer: {
                     Text("Pauses a workout when nothing is logged for this long, so a forgotten Finish doesn't make a 3-hour workout.")
                 }
+                Section {
+                    Toggle("Save workouts to Apple Health", isOn: Binding(
+                        get: { settings.saveToHealth },
+                        set: { on in
+                            settings.saveToHealth = on
+                            if on { Task { _ = await HealthExporter.requestAccess() } }
+                        }
+                    ))
+                    .disabled(!HealthExporter.isAvailable)
+                } header: {
+                    Text("Apple Health")
+                } footer: {
+                    Text("Each finished workout is saved as Traditional Strength Training, with its active time. You can change access in the Health app.")
+                }
+                RemindersSection(workoutDates: workouts.filter(\.uiIsFinished).map(\.startedAt))
                 Section("Goal") {
                     Stepper(value: $settings.weeklyGoal, in: 1...7) {
                         LabeledContent("Workouts per week", value: "\(settings.weeklyGoal)")
@@ -107,6 +124,77 @@ private struct PlateInventoryEditor: View {
             platesKg.removeAll { abs($0 - kg) < 0.001 }
         } else {
             platesKg = (platesKg + [kg]).sorted(by: >)
+        }
+    }
+}
+
+/// Training-day reminders: weekdays, time, and "use my usual time" from history.
+private struct RemindersSection: View {
+    let workoutDates: [Date]
+    @Environment(AppSettings.self) private var settings
+
+    private var time: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(bySettingHour: settings.reminderMinutes / 60, minute: settings.reminderMinutes % 60, second: 0, of: .now) ?? .now
+            },
+            set: { date in
+                let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+                settings.reminderMinutes = (c.hour ?? 18) * 60 + (c.minute ?? 0)
+            }
+        )
+    }
+
+    var body: some View {
+        @Bindable var settings = settings
+        Section {
+            Toggle("Remind me on training days", isOn: $settings.remindersEnabled)
+            if settings.remindersEnabled {
+                WeekdayPicker(selection: $settings.reminderWeekdays)
+                DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
+                if let usual = TrainingPattern.usualStartMinutes(workoutDates) {
+                    let days = TrainingPattern.usualWeekdays(workoutDates, now: .now)
+                    Button("Use my usual time (\(TrainingPattern.timeLabel(minutes: usual))\(days.isEmpty ? "" : " and days"))") {
+                        settings.reminderMinutes = usual
+                        if !days.isEmpty { settings.reminderWeekdays = days }
+                    }
+                }
+            }
+        } header: {
+            Text("Reminders")
+        } footer: {
+            Text("A notification on the days you train, with a Start button that opens your next workout.")
+        }
+        .onChange(of: [settings.remindersEnabled ? 1 : 0, settings.reminderMinutes] + settings.reminderWeekdays) { _, _ in
+            let enabled = settings.remindersEnabled, days = settings.reminderWeekdays, minutes = settings.reminderMinutes
+            let next = WidgetSnapshot.load(from: WidgetSnapshot.sharedDefaults)?.nextTemplateName
+            Task { await ReminderScheduler.reschedule(enabled: enabled, weekdays: days, minutes: minutes, nextWorkoutName: next) }
+        }
+    }
+}
+
+/// Seven toggle buttons, Monday first.
+private struct WeekdayPicker: View {
+    @Binding var selection: [Int]
+    private let order = [2, 3, 4, 5, 6, 7, 1]
+
+    var body: some View {
+        let symbols = Calendar.current.veryShortStandaloneWeekdaySymbols
+        HStack(spacing: 6) {
+            ForEach(order, id: \.self) { day in
+                let on = selection.contains(day)
+                Button {
+                    if on { selection.removeAll { $0 == day } } else { selection = (selection + [day]).sorted() }
+                } label: {
+                    Text(symbols[day - 1])
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.bordered)
+                .tint(on ? Theme.accent : .secondary)
+                .accessibilityLabel(Calendar.current.standaloneWeekdaySymbols[day - 1])
+                .accessibilityValue(on ? "On" : "Off")
+            }
         }
     }
 }

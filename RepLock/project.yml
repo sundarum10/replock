@@ -58,6 +58,8 @@ targets:
           - arm64
         NSSupportsLiveActivities: true
         NSAlarmKitUsageDescription: RepLock sets an alarm for the end of each rest, so you hear it even on silent.
+        NSHealthUpdateUsageDescription: RepLock saves each finished workout to Apple Health as strength training.
+        NSHealthShareUsageDescription: RepLock only writes workouts to Apple Health; it doesn't read your health data.
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
             CFBundleURLSchemes:
@@ -69,6 +71,8 @@ targets:
         com.apple.security.application-groups:
           - $(RL_APP_GROUP)
         com.apple.developer.usernotifications.time-sensitive: true
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(RL_BUNDLE_PREFIX).replock
