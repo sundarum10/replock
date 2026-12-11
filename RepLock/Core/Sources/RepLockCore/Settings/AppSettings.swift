@@ -18,9 +18,11 @@ public final class AppSettings {
         static let keepAwake = "settings.keepAwake"
         static let weeklyGoal = "settings.weeklyGoal"
         static let idleAutoPauseMinutes = "settings.idleAutoPauseMinutes"
+        static let autoWarmups = "settings.autoWarmups"
+        static let autoProgression = "settings.autoProgression"
     }
 
-    public static let defaultPlatesKg: [Double] = [25, 20, 15, 10, 5, 2.5, 1.25]
+    nonisolated public static let defaultPlatesKg: [Double] = [25, 20, 15, 10, 5, 2.5, 1.25]
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -36,6 +38,10 @@ public final class AppSettings {
     public var weeklyGoal: Int { didSet { defaults.set(weeklyGoal, forKey: Key.weeklyGoal) } }
     /// 0 turns idle auto-pause off.
     public var idleAutoPauseMinutes: Int { didSet { defaults.set(idleAutoPauseMinutes, forKey: Key.idleAutoPauseMinutes) } }
+    /// Add ramped warm-up sets to heavy barbell lifts when a workout starts from a template.
+    public var autoWarmups: Bool { didSet { defaults.set(autoWarmups, forKey: Key.autoWarmups) } }
+    /// Apply double progression (+step, hold or deload) to "use last" weights when a workout starts from a template.
+    public var autoProgression: Bool { didSet { defaults.set(autoProgression, forKey: Key.autoProgression) } }
 
     public init(defaults: UserDefaults) {
         self.defaults = defaults
@@ -49,6 +55,8 @@ public final class AppSettings {
         keepAwake = defaults.object(forKey: Key.keepAwake) as? Bool ?? true
         weeklyGoal = defaults.object(forKey: Key.weeklyGoal) as? Int ?? 4
         idleAutoPauseMinutes = defaults.object(forKey: Key.idleAutoPauseMinutes) as? Int ?? 20
+        autoWarmups = defaults.object(forKey: Key.autoWarmups) as? Bool ?? true
+        autoProgression = defaults.object(forKey: Key.autoProgression) as? Bool ?? true
     }
 
     /// Settings backed by a throwaway suite, for tests and previews.

@@ -109,7 +109,22 @@ public final class WorkoutSessionController {
         for (i, slot) in slots.enumerated() {
             let we = slot.makeWorkoutExercise(orderIndex: i, context: context)
             we.workout = workout
+            // "Use last" sets: the template leaves weight empty, so history (and progression) decides it.
+            let useLast = Set(slot.orderedSets.indices.filter { slot.orderedSets[$0].targetWeightKg == nil })
             prefillFromHistory(we, excluding: workout.id)
+            if settings.autoProgression, !useLast.isEmpty,
+               let suggestion = progressionSuggestion(for: we, excluding: workout.id), suggestion.changesWeight {
+                for (j, set) in we.orderedSets.enumerated() where useLast.contains(j) && Self.progresses(set.setType) {
+                    set.targetWeightKg = suggestion.nextWeightKg
+                }
+            }
+            if settings.autoWarmups, let exercise = we.exercise,
+               WarmupGenerator.qualifiesForAutoWarmup(
+                   equipment: exercise.equipment, kind: exercise.kind,
+                   workingKg: we.orderedSets.filter { $0.setType != .warmup }.compactMap(\.plannedWeightKg).max(),
+                   barKg: settings.barWeightKg) {
+                insertWarmups(into: we)
+            }
         }
         return begin(workout)
     }
@@ -372,6 +387,75 @@ public final class WorkoutSessionController {
         prefillFromHistory(workoutExercise, excluding: workout.id, overwrite: true)
         workoutExercise.touch()
         return structureChanged()
+    }
+
+    // MARK: Smart training
+
+    /// Double progression advice for an exercise in the active workout, from its earlier finished sessions.
+    public func progressionSuggestion(for workoutExercise: WorkoutExercise) -> ProgressionSuggestion? {
+        progressionSuggestion(for: workoutExercise, excluding: activeWorkout?.id ?? workoutExercise.workout?.id)
+    }
+
+    /// Sets the suggested weight on every working set not done yet. Applying twice changes nothing.
+    @discardableResult
+    public func applyProgression(to workoutExercise: WorkoutExercise) -> ActionResult {
+        guard let workout = activeWorkout, workoutExercise.workout?.id == workout.id else { return .ignored(.noActiveWorkout) }
+        guard let suggestion = progressionSuggestion(for: workoutExercise, excluding: workout.id), suggestion.changesWeight else {
+            return .ignored(.nothingToDo)
+        }
+        var changed = false
+        for set in workoutExercise.orderedSets where !set.isCompleted && Self.progresses(set.setType) {
+            if set.plannedWeightKg != suggestion.nextWeightKg {
+                set.targetWeightKg = suggestion.nextWeightKg
+                set.weightKg = nil
+                set.touch()
+                changed = true
+            }
+        }
+        guard changed else { return .ignored(.nothingToDo) }
+        workoutExercise.touch()
+        return structureChanged()
+    }
+
+    /// Adds ramped warm-up sets (bar × 10, 50% × 5, 70% × 3, 85% × 1) before the working sets, rounded to your plates.
+    /// Ignored when the exercise already has warm-ups, has a set done, or has no working weight.
+    @discardableResult
+    public func addWarmupSets(to workoutExercise: WorkoutExercise) -> ActionResult {
+        guard let workout = activeWorkout, workoutExercise.workout?.id == workout.id else { return .ignored(.noActiveWorkout) }
+        guard insertWarmups(into: workoutExercise) else { return .ignored(.nothingToDo) }
+        workoutExercise.touch()
+        return structureChanged()
+    }
+
+    /// Which set types follow the working weight in progression. Drop sets and warm-ups keep their own weights.
+    static func progresses(_ type: SetType) -> Bool { type == .working || type == .failure }
+
+    private func progressionSuggestion(for we: WorkoutExercise, excluding workoutId: UUID?) -> ProgressionSuggestion? {
+        guard let exercise = we.exercise else { return nil }
+        return HistoryRepository(context: context).progressionSuggestion(
+            for: exercise, excluding: workoutId, unit: settings.unit, roundingStepKg: settings.weightStepKg)
+    }
+
+    @discardableResult
+    private func insertWarmups(into we: WorkoutExercise) -> Bool {
+        let sets = we.orderedSets
+        guard !sets.contains(where: { $0.setType == .warmup }), !sets.contains(where: \.isCompleted) else { return false }
+        guard let working = sets.compactMap(\.plannedWeightKg).max(), working > 0 else { return false }
+        let equipment = we.exercise?.equipment ?? .other
+        let warmups = WarmupGenerator.sets(
+            workingKg: working,
+            barKg: WarmupGenerator.usesBar(equipment) ? settings.barWeightKg : nil,
+            platesKg: settings.plateInventoryKg,
+            stepKg: settings.weightStepKg
+        )
+        guard !warmups.isEmpty else { return false }
+        for (i, w) in warmups.enumerated() {
+            let set = WorkoutSet(orderIndex: i, setType: .warmup, targetRepsMin: w.reps, targetRepsMax: w.reps, targetWeightKg: w.weightKg)
+            context.insert(set)
+            set.workoutExercise = we
+        }
+        for (j, set) in sets.enumerated() { set.orderIndex = warmups.count + j }
+        return true
     }
 
     // MARK: Navigation, pause, rest

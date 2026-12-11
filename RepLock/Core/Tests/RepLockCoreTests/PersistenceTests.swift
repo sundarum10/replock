@@ -29,6 +29,7 @@ struct Fixture {
     let container: ModelContainer
     let context: ModelContext
     let clock: TestClock
+    let settings: AppSettings
     let controller: WorkoutSessionController
     let effects: RecordingEffects
     let library: ExerciseLibrary
@@ -41,7 +42,11 @@ struct Fixture {
         context = container.mainContext
         clock = TestClock(t0)
         let clock = clock
-        controller = WorkoutSessionController(context: context, settings: .ephemeral(), now: { clock.now })
+        // Smart-training automation is off by default here so flow tests see exactly the template's sets.
+        settings = .ephemeral()
+        settings.autoWarmups = false
+        settings.autoProgression = false
+        controller = WorkoutSessionController(context: context, settings: settings, now: { clock.now })
         effects = RecordingEffects()
         controller.effects = effects
         library = ExerciseLibrary(context: context)

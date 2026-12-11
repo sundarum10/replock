@@ -23,11 +23,18 @@ struct TemplateEditorView: View {
             }
 
             Section {
-                ForEach(template.orderedExercises) { slot in
+                let slots = template.orderedExercises
+                ForEach(Array(slots.enumerated()), id: \.element.id) { index, slot in
                     NavigationLink {
                         SlotEditorView(slot: slot)
                     } label: {
-                        SlotRow(slot: slot, unit: settings.unit)
+                        SlotRow(slot: slot, unit: settings.unit, position: SupersetPosition(groups: slots.map(\.supersetGroup), index: index))
+                    }
+                    .swipeActions(edge: .leading) {
+                        supersetButton(slot, isLast: index == slots.count - 1)
+                    }
+                    .contextMenu {
+                        supersetButton(slot, isLast: index == slots.count - 1)
                     }
                 }
                 .onMove(perform: move)
@@ -38,7 +45,7 @@ struct TemplateEditorView: View {
                 Text("Exercises")
             } footer: {
                 if !template.orderedExercises.isEmpty {
-                    Text("Drag to reorder. Swipe to remove.")
+                    Text("Drag to reorder. Swipe left to remove, or right to superset with the next exercise. In a superset, Next moves between the exercises and rest starts after the last one.")
                 }
             }
         }
@@ -60,6 +67,18 @@ struct TemplateEditorView: View {
         }
     }
 
+    @ViewBuilder
+    private func supersetButton(_ slot: TemplateExercise, isLast: Bool) -> some View {
+        if slot.supersetGroup != nil {
+            Button("Remove from superset", systemImage: "link.badge.minus") { repo.unlinkSuperset(slot) }
+                .tint(.gray)
+        }
+        if !isLast {
+            Button("Superset with next", systemImage: "link") { repo.linkSupersetWithNext(slot) }
+                .tint(Theme.accent)
+        }
+    }
+
     private func move(from source: IndexSet, to destination: Int) {
         repo.moveExercises(in: template, fromOffsets: source, toOffset: destination)
     }
@@ -75,9 +94,25 @@ struct TemplateEditorView: View {
 private struct SlotRow: View {
     let slot: TemplateExercise
     let unit: WeightUnit
+    var position: SupersetPosition? = nil
 
     var body: some View {
+        HStack(spacing: 10) {
+            if let position {
+                SupersetBracket(position: position)
+            }
+            details
+        }
+    }
+
+    private var details: some View {
         VStack(alignment: .leading, spacing: 2) {
+            if let position, position.isFirst {
+                Text("Superset \(position.letter)")
+                    .font(.caption2.weight(.bold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(Theme.accent)
+            }
             Text(slot.exercise?.name ?? "Missing exercise").font(.headline)
             HStack(spacing: 8) {
                 Text(slot.uiTargetText(unit: unit))
@@ -122,10 +157,20 @@ struct SlotEditorView: View {
                 Text("Set the same number in both rep fields for a fixed target, like 5. Leave weight empty to use last time's weight.")
             }
 
-            Section("Rest") {
+            Section {
                 Stepper(value: $slot.restSeconds, in: 0...600, step: 15) {
                     LabeledContent("Rest after each set", value: DurationText.clock(slot.restSeconds))
                 }
+                if suggestedRest != slot.restSeconds {
+                    Button("Use \(DurationText.clock(suggestedRest)) for \(RepText.range(firstWorking?.targetRepsMin, firstWorking?.targetRepsMax)) reps",
+                           systemImage: "wand.and.stars") {
+                        slot.restSeconds = suggestedRest
+                    }
+                }
+            } header: {
+                Text("Rest")
+            } footer: {
+                Text("Suggested from the rep target: about 3 min for 1 to 5 reps, 2 min for 6 to 12, 1 min for 13 or more.")
             }
 
             Section("Note") {
@@ -135,6 +180,15 @@ struct SlotEditorView: View {
         }
         .navigationTitle(slot.exercise?.name ?? "Exercise")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var firstWorking: TemplateSet? {
+        slot.orderedSets.first { $0.setType != .warmup } ?? slot.orderedSets.first
+    }
+
+    /// Smart rest default from the top of the rep target.
+    private var suggestedRest: Int {
+        ProgressMath.suggestedRestSeconds(forReps: firstWorking?.targetRepsMax ?? firstWorking?.targetRepsMin)
     }
 
     private func copyFirstToAll() {

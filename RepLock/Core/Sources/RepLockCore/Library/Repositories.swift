@@ -256,16 +256,63 @@ public final class TemplateRepository {
         let template = slot.template
         context.delete(slot)
         if let template {
-            renumber(template.orderedExercises.filter { $0.id != slot.id }, \.orderIndex)
+            let remaining = template.orderedExercises.filter { $0.id != slot.id }
+            renumber(remaining, \.orderIndex)
+            Self.normalizeSupersets(remaining)
             template.touch()
         }
         context.persist()
     }
 
     public func moveExercises(in template: Template, fromOffsets source: IndexSet, toOffset destination: Int) {
-        renumber(moved(template.orderedExercises, fromOffsets: source, toOffset: destination), \.orderIndex)
+        let reordered = moved(template.orderedExercises, fromOffsets: source, toOffset: destination)
+        renumber(reordered, \.orderIndex)
+        Self.normalizeSupersets(reordered)
         template.touch()
         context.persist()
+    }
+
+    /// Joins `slot` and the exercise after it into one superset (extending either one's existing superset).
+    /// Does nothing for the last exercise.
+    public func linkSupersetWithNext(_ slot: TemplateExercise) {
+        guard let template = slot.template else { return }
+        let list = template.orderedExercises
+        guard let i = list.firstIndex(where: { $0.id == slot.id }), i + 1 < list.count else { return }
+        let next = list[i + 1]
+        let group = slot.supersetGroup ?? next.supersetGroup ?? ((list.compactMap(\.supersetGroup).max() ?? 0) + 1)
+        let oldNextGroup = next.supersetGroup
+        slot.supersetGroup = group
+        // Pull the whole run the next exercise belonged to into this group.
+        var j = i + 1
+        while j < list.count, j == i + 1 || (oldNextGroup != nil && list[j].supersetGroup == oldNextGroup) {
+            list[j].supersetGroup = group
+            list[j].touch()
+            j += 1
+        }
+        slot.touch()
+        Self.normalizeSupersets(list)
+        template.touch()
+        context.persist()
+    }
+
+    /// Takes `slot` out of its superset. A superset left with one exercise is dissolved.
+    public func unlinkSuperset(_ slot: TemplateExercise) {
+        guard let template = slot.template else { return }
+        slot.supersetGroup = nil
+        slot.touch()
+        Self.normalizeSupersets(template.orderedExercises)
+        template.touch()
+        context.persist()
+    }
+
+    /// Supersets are contiguous runs sharing a group number. This renumbers runs 1, 2, 3… in order
+    /// and clears runs of one, so a move or delete never leaves a "superset" of a single exercise.
+    static func normalizeSupersets(_ ordered: [TemplateExercise]) {
+        let groups = SupersetGrouping.normalized(ordered.map(\.supersetGroup))
+        for (slot, group) in zip(ordered, groups) where slot.supersetGroup != group {
+            slot.supersetGroup = group
+            slot.touch()
+        }
     }
 
     public func moveExercise(in template: Template, from: Int, to: Int) {
@@ -476,6 +523,19 @@ public final class HistoryRepository {
                 return w.id != workoutId
             }
             .sorted { ($0.workout?.startedAt ?? .distantPast) > ($1.workout?.startedAt ?? .distantPast) }
+    }
+
+    /// Double progression advice from the last few finished sessions. Nil for exercises without weight, or never done.
+    public func progressionSuggestion(for exercise: Exercise, excluding workoutId: UUID? = nil, unit: WeightUnit = .kg, roundingStepKg: Double = 2.5) -> ProgressionSuggestion? {
+        guard exercise.kind == .weightReps else { return nil }
+        let recent = sessions(of: exercise, excluding: workoutId).prefix(4).map { we in
+            we.orderedSets.map {
+                ProgressionSet(setType: $0.setType, weightKg: $0.weightKg, reps: $0.reps,
+                               targetRepsMin: $0.targetRepsMin, targetRepsMax: $0.targetRepsMax, isCompleted: $0.isCompleted)
+            }
+        }
+        let step = ProgressionAdvisor.step(isLowerBody: exercise.primaryMuscle.isLowerBody, unit: unit)
+        return ProgressionAdvisor.suggest(sessions: Array(recent), stepKg: step, roundingStepKg: roundingStepKg)
     }
 
     /// Completed sets from the most recent finished session of `exercise`: "Last time: 3 × 8 @ 60 kg".

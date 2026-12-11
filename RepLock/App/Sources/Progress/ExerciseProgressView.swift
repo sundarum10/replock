@@ -86,6 +86,15 @@ struct ExerciseProgressView: View {
             }
 
             recordsSection
+            if let best = pts.compactMap(\.e1rmKg).max() {
+                Section {
+                    NavigationLink {
+                        OneRepMaxView(weightKg: best, reps: 1)
+                    } label: {
+                        LabeledContent("Percentages of best est. 1RM", value: WeightFormatter.string(kg: best, unit: settings.unit))
+                    }
+                }
+            }
 
             Section("Sessions") {
                 ForEach(pts.reversed()) { p in
